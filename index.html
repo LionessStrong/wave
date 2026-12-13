@@ -448,7 +448,15 @@
       justify-content: center;
     }
 
-    .flag-svg-box svg {
+    .flag-visual-wrap,
+    .flag-svg-box,
+    .flag-svg-box svg,
+    .flag-svg-box img {
+      forced-color-adjust: none;
+    }
+
+    .flag-svg-box svg,
+    .flag-svg-box img {
       width: 100%;
       height: auto;
       display: block;
@@ -5749,6 +5757,11 @@
         renderStudyDetail(list);
       }
 
+      function renderFlagVisual(flag) {
+        const raw = flag.svg();
+        return '<img src="data:image/svg+xml;charset=utf-8,' + encodeURIComponent(raw) + '" alt="" aria-hidden="true" draggable="false">';
+      }
+
       function renderStudyDetail(filteredList) {
         const flag = FLAGS.find(f => f.id === currentStudyId) || filteredList[0];
         if (!flag) return;
@@ -5763,7 +5776,7 @@
           (flag.trickyGroup ? '<span class="badge badge-tricky">' + escapeHtml(flag.trickyGroup) + '</span>' : '') +
           (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : '') +
           '</div></div>' +
-          '<div class="flag-visual-wrap" aria-hidden="true"><div class="flag-svg-box">' + flag.svg() + '</div></div>' +
+          '<div class="flag-visual-wrap" aria-hidden="true"><div class="flag-svg-box">' + renderFlagVisual(flag) + '</div></div>' +
           '<dl class="meta-dl">' +
           '<div><dt>Type</dt><dd>' + escapeHtml(flag.category || "Sovereign State") + '</dd></div><div><dt>Continent</dt><dd>' + escapeHtml(flag.continent) + '</dd></div>' +
           '<div><dt>Capital</dt><dd>' + escapeHtml(flag.capital) + '</dd></div>' +
@@ -5965,7 +5978,7 @@
         const visWrap = document.getElementById("quiz-visual-container");
         if (appState.settings.showSvgInQuiz) {
           visWrap.style.display = "flex";
-          document.getElementById("quiz-visual-svg").innerHTML = q.svg();
+          document.getElementById("quiz-visual-svg").innerHTML = renderFlagVisual(q);
         } else {
           visWrap.style.display = "none";
           document.getElementById("quiz-visual-svg").innerHTML = "";
@@ -6164,7 +6177,7 @@
         const isLast = quizSession.index >= quizSession.questions.length - 1;
         fb.innerHTML =
           '<h4 style="margin:0 0 8px;">' + (isCorrect ? "Correct! That is " + escapeHtml(q.name) + "." : "Not quite — the correct answer is " + escapeHtml(q.name) + ".") + '</h4>' +
-          '<div class="flag-visual-wrap" aria-hidden="true" style="margin-bottom:12px;"><div class="flag-svg-box">' + q.svg() + '</div></div>' +
+          '<div class="flag-visual-wrap" aria-hidden="true" style="margin-bottom:12px;"><div class="flag-svg-box">' + renderFlagVisual(q) + '</div></div>' +
           '<p><strong>Symbolism:</strong> ' + escapeHtml(q.symbolism) + '</p>' +
           (q.lookAlikeNote ? '<p><strong>Look-Alike Note:</strong> ' + escapeHtml(q.lookAlikeNote) + '</p>' : '') +
           '<button type="button" class="btn btn-primary" id="btn-quiz-next">' + ((isLast || quizSession.endedByMiss) ? "Finish &amp; See Results" : "Next Question (<kbd>N</kbd>)") + '</button>';
@@ -6331,8 +6344,8 @@
         box.innerHTML =
           '<h3>' + escapeHtml(a.name) + ' vs. ' + escapeHtml(b.name) + '</h3>' +
           '<div class="controls-grid" aria-hidden="true">' +
-          '<div class="flag-visual-wrap"><div class="flag-svg-box">' + a.svg() + '</div></div>' +
-          '<div class="flag-visual-wrap"><div class="flag-svg-box">' + b.svg() + '</div></div>' +
+          '<div class="flag-visual-wrap"><div class="flag-svg-box">' + renderFlagVisual(a) + '</div></div>' +
+          '<div class="flag-visual-wrap"><div class="flag-svg-box">' + renderFlagVisual(b) + '</div></div>' +
           '</div>' +
           '<div class="desc-block"><h4>What They Share</h4><p style="margin:0;">' + escapeHtml(shared.join(". ")) + '.</p></div>' +
           '<div class="desc-block"><h4>' + escapeHtml(a.name) + '</h4><p>' + escapeHtml(a.detailedDescription) + '</p>' +
