@@ -717,6 +717,13 @@
               <option value="Emblem / Unique">Emblem / Unique</option>
             </select>
           </div>
+          <div class="field">
+            <label for="study-sort">Sort / Group By</label>
+            <select id="study-sort">
+              <option value="continent" selected>By Continent (Collapsed, A–Z inside)</option>
+              <option value="alpha">Alphabetical (A–Z)</option>
+            </select>
+          </div>
         </div>
         <div class="btn-row">
           <label class="checkbox-row">
@@ -733,7 +740,7 @@
 
       <div>
         <h3 id="study-list-heading" class="sr-only">Filtered Flag List</h3>
-        <ul id="study-flag-list" class="flag-list" aria-labelledby="study-list-heading"></ul>
+        <div id="study-list-container"></div>
       </div>
       </div>
 
@@ -971,6 +978,10 @@
             <span>Audio Feedback Chimes (synthesized Web Audio tones for correct/incorrect)</span>
           </label>
           <label class="checkbox-row">
+            <input type="checkbox" id="setting-haptics" checked>
+            <span>Mobile Vibration Feedback (subtle haptic pulse on right, wrong, and 100% scores)</span>
+          </label>
+          <label class="checkbox-row">
             <input type="checkbox" id="setting-show-svg-quiz">
             <span>Show Visual Flag During Quiz (keep off for pure description-based testing)</span>
           </label>
@@ -989,6 +1000,17 @@
       </div>
     </section>
   </main>
+
+  <div id="leave-quiz-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="leave-quiz-title">
+    <div class="modal-box">
+      <h3 id="leave-quiz-title">Leave Current Quiz?</h3>
+      <p id="leave-quiz-desc">Your current quiz progress will be lost if you leave now.</p>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary" id="btn-leave-quiz-stay">Stay in Quiz</button>
+        <button type="button" class="btn btn-danger" id="btn-leave-quiz-confirm">Leave Quiz</button>
+      </div>
+    </div>
+  </div>
 
   <div id="reset-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
     <div class="modal-box">
@@ -5425,6 +5447,116 @@
       /* =========================================================
          STATE & PERSISTENCE
          ========================================================= */
+      const VARIANT_FLAGS = {
+        "peru": {
+          heading: "Official Government / State Flag (Pabellón Nacional)",
+          description: "Keeps the three equal vertical stripes of bright red, white, and bright red, and adds the national coat of arms in the center of the white stripe: a three-part shield with a vicuña, a cinchona tree, and a gold-coin cornucopia framed by green palm and laurel branches.",
+          svg: () => svgWrap(300, 200,
+            vStripes(300, 200, ["#D91023", "#FFFFFF", "#D91023"]) +
+            '<ellipse cx="150" cy="100" rx="28" ry="34" fill="#2E7D32"/>' +
+            '<path d="M132,76 H168 V106 C168,120 150,128 150,128 C150,128 132,120 132,106 Z" fill="#FFFFFF" stroke="#B8860B" stroke-width="2"/>' +
+            '<rect x="133" y="77" width="17" height="16" fill="#38BDF8"/>' +
+            '<rect x="150" y="77" width="17" height="16" fill="#FFFFFF"/>' +
+            '<path d="M133,93 H167 V106 C167,118 150,126 150,126 C150,126 133,118 133,106 Z" fill="#D91023"/>' +
+            '<circle cx="150" cy="68" r="7" fill="#2E7D32" stroke="#D4AF37" stroke-width="1.5"/>'
+          )
+        },
+        "costa-rica": {
+          heading: "Official Government / State Flag",
+          description: "Keeps the five horizontal stripes of blue, white, wide red, white, and blue, and places the national coat of arms inside a white oval shifted toward the left side of the wide red center stripe, showing three volcanoes between two oceans under seven stars.",
+          svg: () => svgWrap(300, 180,
+            '<rect width="300" height="30" fill="#002B7F"/>' +
+            '<rect y="30" width="300" height="30" fill="#FFFFFF"/>' +
+            '<rect y="60" width="300" height="60" fill="#CE1126"/>' +
+            '<rect y="120" width="300" height="30" fill="#FFFFFF"/>' +
+            '<rect y="150" width="300" height="30" fill="#002B7F"/>' +
+            '<ellipse cx="95" cy="90" rx="22" ry="26" fill="#FFFFFF" stroke="#B8860B" stroke-width="2"/>' +
+            '<path d="M81,82 H109 V95 C109,105 95,110 95,110 C95,110 81,105 81,95 Z" fill="#38BDF8" stroke="#D4AF37" stroke-width="1.5"/>' +
+            '<polygon points="82,98 89,87 95,98 101,87 108,98" fill="#15803D"/>'
+          )
+        },
+        "austria": {
+          heading: "Official Government / State Flag (Bundesdienstflagge)",
+          description: "Keeps the three equal horizontal stripes of red, white, and red, and adds the black Austrian eagle in the center wearing a red-white-red chest shield and holding a golden hammer and sickle.",
+          svg: () => svgWrap(300, 200,
+            hStripes(300, 200, ["#ED2939", "#FFFFFF", "#ED2939"]) +
+            '<path d="M150,58 L174,80 L190,74 L178,104 L162,134 L150,144 L138,134 L122,104 L110,74 L126,80 Z" fill="#111827"/>' +
+            '<rect x="139" y="88" width="22" height="26" fill="#ED2939" stroke="#D4AF37" stroke-width="1.5"/>' +
+            '<rect x="139" y="97" width="22" height="8" fill="#FFFFFF"/>' +
+            '<circle cx="150" cy="64" r="7" fill="#111827"/>' +
+            '<rect x="145" y="54" width="10" height="5" fill="#D4AF37"/>'
+          )
+        },
+        "germany": {
+          heading: "Official Government / State Flag (Bundesdienstflagge)",
+          description: "Keeps the three equal horizontal stripes of black, red, and gold, and adds a rounded gold shield in the center bearing a stylized black eagle.",
+          svg: () => svgWrap(300, 180,
+            hStripes(300, 180, ["#000000", "#DD0000", "#FFCC00"]) +
+            '<path d="M128,58 H172 V98 C172,118 150,126 150,126 C150,126 128,118 128,98 Z" fill="#FFCC00" stroke="#111827" stroke-width="2"/>' +
+            '<path d="M150,68 L163,82 L159,106 L150,116 L141,106 L137,82 Z" fill="#000000"/>'
+          )
+        },
+        "finland": {
+          heading: "Official Government / State Flag",
+          description: "Keeps the white background and blue off-center cross, and places a red square shield bearing a crowned golden lion right in the center where the cross arms meet.",
+          svg: () => svgWrap(300, 183,
+            nordicCross(300, 183, "#FFFFFF", null, "#003580") +
+            '<rect x="92" y="75.5" width="32" height="32" fill="#C8102E" stroke="#FCD116" stroke-width="2"/>' +
+            '<circle cx="108" cy="91.5" r="8" fill="#FCD116"/>'
+          )
+        },
+        "poland": {
+          heading: "Official Government / State Flag (Diplomatic & State Ensign)",
+          description: "Keeps the white upper half and crimson-red lower half, and adds Poland's coat of arms centered in the white top half: a crowned white eagle on a red shield.",
+          svg: () => svgWrap(300, 188,
+            hStripes(300, 188, ["#FFFFFF", "#DC143C"]) +
+            '<path d="M132,22 H168 V54 C168,68 150,74 150,74 C150,74 132,68 132,54 Z" fill="#DC143C" stroke="#D4AF37" stroke-width="1.5"/>' +
+            '<path d="M150,30 L161,42 L156,60 L150,65 L144,60 L139,42 Z" fill="#FFFFFF"/>' +
+            '<rect x="145" y="25" width="10" height="4" fill="#FCD116"/>'
+          )
+        },
+        "bolivia": {
+          heading: "Official Government / State Flag",
+          description: "Keeps the three equal horizontal stripes of red, yellow, and green, and adds Bolivia's oval coat of arms centered in the yellow stripe, topped by an Andean condor.",
+          svg: () => svgWrap(300, 204,
+            hStripes(300, 204, ["#D52B1E", "#F9E300", "#007934"]) +
+            '<ellipse cx="150" cy="102" rx="22" ry="26" fill="#38BDF8" stroke="#D4AF37" stroke-width="3"/>' +
+            '<polygon points="136,112 150,88 164,112" fill="#8B5A2B"/>' +
+            '<circle cx="150" cy="74" r="5" fill="#1F2937"/>'
+          )
+        },
+        "el-salvador": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Used for general public and everyday display: shows only the three equal horizontal stripes of cobalt blue, white, and cobalt blue, omitting the central triangle coat of arms.",
+          svg: () => svgWrap(300, 180, hStripes(300, 180, ["#0F47AF", "#FFFFFF", "#0F47AF"]))
+        },
+        "guatemala": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Shows only the three equal vertical stripes of sky blue, white, and sky blue, omitting the central quetzal bird, scroll, and crossed-rifles emblem.",
+          svg: () => svgWrap(300, 188, vStripes(300, 188, ["#4997D0", "#FFFFFF", "#4997D0"]))
+        },
+        "haiti": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Shows only the two equal horizontal bands of dark royal blue over crimson red, omitting the centered white rectangle and coat of arms.",
+          svg: () => svgWrap(300, 180, hStripes(300, 180, ["#00209F", "#D21034"]))
+        },
+        "serbia": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Shows only the three equal horizontal stripes of red, blue, and white from top to bottom, omitting the crowned double-headed eagle coat of arms.",
+          svg: () => svgWrap(300, 200, hStripes(300, 200, ["#C6363C", "#0C4076", "#FFFFFF"]))
+        },
+        "andorra": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Shows only the three vertical stripes of blue, yellow, and red from left to right, omitting the central quartered shield.",
+          svg: () => svgWrap(300, 210, vStripes(300, 210, ["#10069F", "#FEDD00", "#D50032"]))
+        },
+        "san-marino": {
+          heading: "Civil Flag (Without Symbol)",
+          description: "Shows only the two equal horizontal halves of pure white over sky blue, omitting the central crowned three-tower coat of arms.",
+          svg: () => svgWrap(300, 225, hStripes(300, 225, ["#FFFFFF", "#5EB6E4"]))
+        }
+      };
+
       const STORAGE_KEY = "flagsense_v1_state";
       const DEFAULT_STATE = {
         mastered: [],
@@ -5448,14 +5580,51 @@
           concise: false,
           audio: true,
           showSvgInQuiz: false,
-          autoAdvanceCorrect: true
+          autoAdvanceCorrect: true,
+          haptics: true
         }
       };
 
       let appState = loadState();
       let currentStudyId = FLAGS[0].id;
       let studyDetailOpen = false;
+      const expandedContinents = new Set();
       let quizSession = null;
+      let pendingLeaveQuizAction = null;
+
+      function isQuizInProgress() {
+        return currentView === "quiz" && Boolean(quizSession) && document.getElementById("quiz-active").style.display !== "none";
+      }
+
+      function openLeaveQuizModal(onConfirm) {
+        pendingLeaveQuizAction = onConfirm;
+        const modal = document.getElementById("leave-quiz-modal");
+        const desc = document.getElementById("leave-quiz-desc");
+        if (quizSession) {
+          const cur = quizSession.index + 1;
+          const tot = quizSession.mode === "endless" ? "Endless" : quizSession.questions.length;
+          desc.textContent = "You are on Question " + cur + (tot === "Endless" ? " (Endless Streak)" : " of " + tot) + ". Your current quiz progress will be lost if you leave now.";
+        }
+        modal.classList.add("open");
+        document.getElementById("btn-leave-quiz-stay").focus();
+      }
+
+      function closeLeaveQuizModal() {
+        const modal = document.getElementById("leave-quiz-modal");
+        modal.classList.remove("open");
+        pendingLeaveQuizAction = null;
+      }
+
+      function triggerHaptic(type) {
+        if (appState.settings.haptics === false) return;
+        if (!navigator.vibrate) return;
+        try {
+          if (type === "correct") navigator.vibrate(40);
+          else if (type === "incorrect") navigator.vibrate([70, 50, 70]);
+          else if (type === "fanfare") navigator.vibrate([60, 40, 60, 40, 140]);
+          else if (type === "finish") navigator.vibrate([50, 40, 80]);
+        } catch (e) {}
+      }
       let autoAdvanceTimer = null;
 
       function enterQuizFullscreen() {
@@ -5683,7 +5852,25 @@
         el.scrollIntoView({ block: "start", behavior: "auto" });
       }
 
-      function switchView(viewName) {
+      function pushAppHistory(stateObj, hash) {
+        try {
+          const cur = history.state;
+          if (cur && cur.view === stateObj.view && Boolean(cur.studyDetail) === Boolean(stateObj.studyDetail) && cur.studyId === stateObj.studyId && cur.quizScreen === stateObj.quizScreen) {
+            return;
+          }
+          history.pushState(stateObj, "", hash || ("#" + stateObj.view));
+        } catch (e) {}
+      }
+
+      function replaceAppHistory(stateObj, hash) {
+        try {
+          history.replaceState(stateObj, "", hash || ("#" + stateObj.view));
+        } catch (e) {}
+      }
+
+      function switchView(viewName, opts) {
+        const skipHistory = opts && opts.skipHistory;
+        const keepStudyDetail = opts && opts.keepStudyDetail;
         clearAutoAdvance();
         if (viewName !== "quiz") exitQuizFullscreen();
         stopSpeech();
@@ -5694,15 +5881,32 @@
           b.setAttribute("aria-current", b.dataset.nav === viewName ? "page" : "false");
         });
         if (viewName === "home") renderHome();
-        if (viewName === "study") { studyDetailOpen = false; renderStudy(); }
+        if (viewName === "study") {
+          if (!keepStudyDetail) studyDetailOpen = false;
+          renderStudy();
+        }
         if (viewName === "compare") renderCompare();
         if (viewName === "stats" || viewName === "settings") renderStats();
+        if (!skipHistory) {
+          pushAppHistory({ view: viewName, studyDetail: viewName === "study" && studyDetailOpen, studyId: currentStudyId, quizScreen: "setup" }, "#" + viewName);
+        }
         const heading = document.querySelector("#view-" + viewName + " h2");
         focusAndScroll(heading);
       }
 
       document.querySelectorAll("[data-nav]").forEach(btn => {
-        btn.addEventListener("click", () => switchView(btn.dataset.nav));
+        btn.addEventListener("click", () => {
+          const target = btn.dataset.nav;
+          if (isQuizInProgress() && target !== "quiz") {
+            openLeaveQuizModal(() => {
+              clearAutoAdvance();
+              quizSession = null;
+              switchView(target);
+            });
+            return;
+          }
+          switchView(target);
+        });
       });
 
       document.getElementById("btn-launch-tricky").addEventListener("click", () => {
@@ -5796,18 +6000,46 @@
         });
       }
 
+      function getOrderedStudyFlags() {
+        const filtered = getFilteredStudyFlags();
+        const sortMode = document.getElementById("study-sort").value;
+        const byName = (a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+        if (sortMode === "continent") {
+          return filtered.slice().sort((a, b) => {
+            const cCmp = a.continent.localeCompare(b.continent, "en", { sensitivity: "base" });
+            return cCmp !== 0 ? cCmp : byName(a, b);
+          });
+        }
+        return filtered.slice().sort(byName);
+      }
+
+      function renderStudyListItems(items) {
+        return items.map(f => {
+          const isMastered = appState.mastered.includes(f.id);
+          const isCurr = f.id === currentStudyId;
+          return (
+            '<li class="flag-list-item">' +
+            '<button type="button" class="flag-list-btn" data-study-id="' + f.id + '" aria-current="' + (isCurr ? "true" : "false") + '">' +
+            '<span>' + escapeHtml(f.name) + '</span>' +
+            ((appState.bookmarks.includes(f.id) ? '<span class="badge">Bookmarked</span>' : '') + (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : '')) +
+            '</button></li>'
+          );
+        }).join("");
+      }
+
       function renderStudy() {
         const listScreen = document.getElementById("study-list-screen");
         const detailScreen = document.getElementById("study-detail-screen");
-        const list = getFilteredStudyFlags();
+        const list = getOrderedStudyFlags();
+        const sortMode = document.getElementById("study-sort").value;
         document.getElementById("study-count-label").textContent = "Showing " + list.length + (list.length === 1 ? " flag" : " flags");
 
-        const ul = document.getElementById("study-flag-list");
+        const container = document.getElementById("study-list-container");
         if (list.length === 0) {
           studyDetailOpen = false;
           listScreen.style.display = "block";
           detailScreen.style.display = "none";
-          ul.innerHTML = '<li class="flag-list-item" style="padding:14px;">No flags match your current filter.</li>';
+          container.innerHTML = '<ul class="flag-list" aria-labelledby="study-list-heading"><li class="flag-list-item" style="padding:14px;">No flags match your current filter.</li></ul>';
           document.getElementById("study-detail").innerHTML = '<p>Try clearing your search or changing filters.</p>';
           return;
         }
@@ -5826,22 +6058,55 @@
         listScreen.style.display = "block";
         detailScreen.style.display = "none";
 
-        ul.innerHTML = list.map(f => {
-          const isMastered = appState.mastered.includes(f.id);
-          const isCurr = f.id === currentStudyId;
-          return (
-            '<li class="flag-list-item">' +
-            '<button type="button" class="flag-list-btn" data-study-id="' + f.id + '" aria-current="' + (isCurr ? "true" : "false") + '">' +
-            '<span>' + escapeHtml(f.name) + '</span>' +
-            ((appState.bookmarks.includes(f.id) ? '<span class="badge">Bookmarked</span>' : '') + (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : '')) +
-            '</button></li>'
-          );
-        }).join("");
+        if (sortMode === "continent") {
+          const hasSearch = document.getElementById("study-search").value.trim().length > 0;
+          const groups = {};
+          list.forEach(f => {
+            if (!groups[f.continent]) groups[f.continent] = [];
+            groups[f.continent].push(f);
+          });
+          const continents = Object.keys(groups).sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+          container.innerHTML = continents.map(cont => {
+            const slug = cont.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+            const items = groups[cont];
+            const isOpen = hasSearch || expandedContinents.has(cont);
+            return (
+              '<div style="margin-bottom: 12px; border: 2px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden;">' +
+              '<button type="button" class="flag-list-btn" data-toggle-cont="' + escapeHtml(cont) + '" aria-expanded="' + (isOpen ? "true" : "false") + '" aria-controls="study-cont-list-' + slug + '" style="font-weight: 700; background: var(--surface-2);">' +
+              '<span>' + escapeHtml(cont) + ' (' + items.length + (items.length === 1 ? " flag" : " flags") + ')</span>' +
+              '<span class="badge">' + (isOpen ? "Expanded" : "Collapsed") + '</span>' +
+              '</button>' +
+              '<ul id="study-cont-list-' + slug + '" class="flag-list" style="border: 0; border-top: ' + (isOpen ? "1px solid var(--border)" : "0") + '; border-radius: 0;"' + (isOpen ? '' : ' hidden') + '>' +
+              renderStudyListItems(items) +
+              '</ul>' +
+              '</div>'
+            );
+          }).join("");
+        } else {
+          container.innerHTML = '<ul class="flag-list" aria-labelledby="study-list-heading">' + renderStudyListItems(list) + '</ul>';
+        }
 
-        ul.querySelectorAll("[data-study-id]").forEach(btn => {
+        container.querySelectorAll("[data-toggle-cont]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const cont = btn.dataset.toggleCont;
+            if (expandedContinents.has(cont)) {
+              expandedContinents.delete(cont);
+              announce("polite", cont + " collapsed.");
+            } else {
+              expandedContinents.add(cont);
+              announce("polite", cont + " expanded.");
+            }
+            renderStudy();
+            const refreshed = container.querySelector('[data-toggle-cont="' + cont.replace(/"/g, '\"') + '"]');
+            if (refreshed) refreshed.focus();
+          });
+        });
+
+        container.querySelectorAll("[data-study-id]").forEach(btn => {
           btn.addEventListener("click", () => {
             currentStudyId = btn.dataset.studyId;
             studyDetailOpen = true;
+            pushAppHistory({ view: "study", studyDetail: true, studyId: currentStudyId, quizScreen: "setup" }, "#study-" + currentStudyId);
             renderStudy();
             focusAndScroll(document.getElementById("study-detail-heading"));
             announce("polite", "Opened " + FLAGS.find(x => x.id === currentStudyId).name);
@@ -5884,6 +6149,13 @@
           '<p style="margin:0;">' + escapeHtml(flag.detailedDescription) + '</p>' +
           '</div>' +
           '<p><strong>Symbolism:</strong> ' + escapeHtml(flag.symbolism) + '</p>' +
+          (VARIANT_FLAGS[flag.id] ? (
+            '<div class="desc-block">' +
+            '<h4 style="margin:0 0 6px;">' + escapeHtml(VARIANT_FLAGS[flag.id].heading) + '</h4>' +
+            '<div class="flag-visual-wrap" aria-hidden="true" style="margin:10px 0;"><div class="flag-svg-box">' + renderFlagVisual(VARIANT_FLAGS[flag.id]) + '</div></div>' +
+            '<p style="margin:0;">' + escapeHtml(VARIANT_FLAGS[flag.id].description) + '</p>' +
+            '</div>'
+          ) : '') +
           (flag.lookAlikeNote ? '<div class="note-block"><strong>Look-Alike Tip:</strong> ' + escapeHtml(flag.lookAlikeNote) + '</div>' : '') +
           '<div class="btn-row" style="margin-top:16px;">' +
           '<button type="button" class="btn btn-secondary" id="btn-study-read">Read Aloud (<kbd>R</kbd>)</button>' +
@@ -5894,7 +6166,7 @@
           '</div>';
 
         document.getElementById("btn-study-read").addEventListener("click", () => {
-          speakText(flag.name + ". " + flag.detailedDescription + " " + (flag.lookAlikeNote || ""));
+          const vf = VARIANT_FLAGS[flag.id]; speakText(flag.name + ". " + flag.detailedDescription + (vf ? " " + vf.heading + ": " + vf.description : "") + " " + (flag.lookAlikeNote || ""));
         });
 
         document.getElementById("btn-study-bookmark").addEventListener("click", () => {
@@ -5925,6 +6197,7 @@
         document.getElementById("btn-study-prev").addEventListener("click", () => {
           if (idx > 0) {
             currentStudyId = filteredList[idx - 1].id;
+            replaceAppHistory({ view: "study", studyDetail: true, studyId: currentStudyId, quizScreen: "setup" }, "#study-" + currentStudyId);
             renderStudy();
             focusAndScroll(document.getElementById("study-detail-heading"));
           }
@@ -5933,6 +6206,7 @@
         document.getElementById("btn-study-next").addEventListener("click", () => {
           if (idx < filteredList.length - 1) {
             currentStudyId = filteredList[idx + 1].id;
+            replaceAppHistory({ view: "study", studyDetail: true, studyId: currentStudyId, quizScreen: "setup" }, "#study-" + currentStudyId);
             renderStudy();
             focusAndScroll(document.getElementById("study-detail-heading"));
           }
@@ -5940,14 +6214,18 @@
       }
 
       document.getElementById("btn-study-back").addEventListener("click", () => {
+        if (history.state && history.state.view === "study" && history.state.studyDetail) {
+          history.back();
+          return;
+        }
         studyDetailOpen = false;
         renderStudy();
-        const activeBtn = document.querySelector('#study-flag-list [data-study-id="' + currentStudyId + '"]');
+        const activeBtn = document.querySelector('#study-list-container [data-study-id="' + currentStudyId + '"]');
         if (activeBtn) { activeBtn.focus({ preventScroll: true }); activeBtn.scrollIntoView({ block: "nearest", behavior: "auto" }); }
         announce("polite", "Returned to flag list.");
       });
 
-      ["study-search", "study-continent", "study-category", "study-color", "study-feature", "study-pattern", "study-tricky-only", "study-bookmarked-only"].forEach(id => {
+      ["study-search", "study-continent", "study-category", "study-color", "study-feature", "study-pattern", "study-sort", "study-tricky-only", "study-bookmarked-only"].forEach(id => {
         document.getElementById(id).addEventListener("input", renderStudy);
         document.getElementById(id).addEventListener("change", renderStudy);
       });
@@ -6047,6 +6325,7 @@
         document.getElementById("quiz-setup").style.display = "none";
         document.getElementById("quiz-summary").style.display = "none";
         document.getElementById("quiz-active").style.display = "block";
+        pushAppHistory({ view: "quiz", studyDetail: false, studyId: currentStudyId, quizScreen: "active" }, "#quiz-active");
         enterQuizFullscreen();
         renderQuizQuestion();
       }
@@ -6161,7 +6440,9 @@
           inp.disabled = false;
         }
 
-        announce("polite", "Question " + (quizSession.index + 1) + " of " + quizSession.questions.length + ". " + descEl.textContent);
+        const prefix = quizSession.lastResultPrefix || "";
+        quizSession.lastResultPrefix = "";
+        announce("polite", prefix + "Question " + (quizSession.index + 1) + " of " + quizSession.questions.length + ". " + descEl.textContent);
         focusAndScroll(document.getElementById("quiz-description-box"));
       }
 
@@ -6259,12 +6540,14 @@
           }
           appState.missed = appState.missed.filter(id => id !== q.id);
           playTone("correct");
+          triggerHaptic("correct");
         } else {
           appState.streak = 0;
           if (!appState.missed.includes(q.id)) appState.missed.push(q.id);
           quizSession.missedInSession.push(q);
           if (quizSession.mode === "endless") quizSession.endedByMiss = true;
           playTone("incorrect");
+          triggerHaptic("incorrect");
         }
         const unlockedNow = checkQuizAchievements();
         saveState();
@@ -6276,6 +6559,14 @@
         if (typeInput) typeInput.disabled = true;
 
         const fb = document.getElementById("quiz-feedback");
+        if (isCorrect && isAutoNextOn()) {
+          fb.style.display = "none";
+          fb.innerHTML = "";
+          quizSession.lastResultPrefix = "Correct! ";
+          nextQuizStep();
+          return;
+        }
+        quizSession.lastResultPrefix = "";
         fb.className = "feedback-panel " + (isCorrect ? "correct" : "incorrect");
         fb.style.display = "block";
 
@@ -6340,11 +6631,13 @@
         const starIcons = "★".repeat(stars) + "☆".repeat(5 - stars);
         const starText = stars + " out of 5 " + (stars === 1 ? "star" : "stars");
         playTone(pct === 100 ? "fanfare" : "finish");
+        triggerHaptic(pct === 100 ? "fanfare" : "finish");
         const secs = Math.max(1, Math.round((Date.now() - quizSession.startTime) / 1000));
 
         document.getElementById("quiz-active").style.display = "none";
         const sum = document.getElementById("quiz-summary");
         sum.style.display = "block";
+        replaceAppHistory({ view: "quiz", studyDetail: false, studyId: currentStudyId, quizScreen: "summary" }, "#quiz-results");
 
         let missedHtml = '<p>Zero missed flags in this round!</p>';
         if (quizSession.missedInSession.length > 0) {
@@ -6364,15 +6657,15 @@
           '<button type="button" class="btn btn-secondary" id="btn-copy-result">Copy Result</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-share-png">Share / Save PNG</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-quiz-to-setup">Change Quiz Settings</button>' +
+          '<button type="button" class="btn btn-secondary" id="btn-quiz-to-home">Back to Home</button>' +
           '</div>' +
           '<p id="result-share-status" class="shortcut-bar" aria-live="polite"></p>';
 
         sum.querySelectorAll("[data-jump-study]").forEach(b => {
           b.addEventListener("click", () => {
             currentStudyId = b.dataset.jumpStudy;
-            switchView("study");
             studyDetailOpen = true;
-            renderStudy();
+            switchView("study", { keepStudyDetail: true });
             focusAndScroll(document.getElementById("study-detail-heading"));
           });
         });
@@ -6410,10 +6703,17 @@
 
         document.getElementById("btn-quiz-again").addEventListener("click", startQuiz);
         document.getElementById("btn-quiz-to-setup").addEventListener("click", () => {
+          if (history.state && history.state.view === "quiz" && history.state.quizScreen !== "setup") {
+            history.back();
+            return;
+          }
           sum.style.display = "none";
           document.getElementById("quiz-setup").style.display = "block";
           exitQuizFullscreen();
           focusAndScroll(document.querySelector("#quiz-setup h3"));
+        });
+        document.getElementById("btn-quiz-to-home").addEventListener("click", () => {
+          switchView("home");
         });
         focusAndScroll(document.getElementById("quiz-summary-heading"));
 
@@ -6529,17 +6829,19 @@
         document.getElementById("setting-theme").value = appState.settings.theme;
         document.getElementById("setting-concise").checked = appState.settings.concise;
         document.getElementById("setting-audio").checked = appState.settings.audio;
+        document.getElementById("setting-haptics").checked = appState.settings.haptics !== false;
         document.getElementById("setting-show-svg-quiz").checked = appState.settings.showSvgInQuiz;
       }
 
       document.getElementById("setting-theme").addEventListener("change", (e) => {
         appState.settings.theme = e.target.value;
         applyTheme();
+        saveState();
+      });
+
       syncAutoNextButtons();
       document.getElementById("btn-quiz-auto-next-setup").addEventListener("click", toggleAutoNext);
       document.getElementById("btn-quiz-auto-next-active").addEventListener("click", toggleAutoNext);
-        saveState();
-      });
 
       document.getElementById("setting-concise").addEventListener("change", (e) => {
         appState.settings.concise = e.target.checked;
@@ -6549,6 +6851,29 @@
       document.getElementById("setting-audio").addEventListener("change", (e) => {
         appState.settings.audio = e.target.checked;
         saveState();
+      });
+
+      document.getElementById("setting-haptics").addEventListener("change", (e) => {
+        appState.settings.haptics = e.target.checked;
+        saveState();
+        if (e.target.checked) triggerHaptic("correct");
+      });
+
+      const leaveQuizModal = document.getElementById("leave-quiz-modal");
+      document.getElementById("btn-leave-quiz-stay").addEventListener("click", () => {
+        closeLeaveQuizModal();
+        focusAndScroll(document.getElementById("quiz-description-box"));
+      });
+      document.getElementById("btn-leave-quiz-confirm").addEventListener("click", () => {
+        const fn = pendingLeaveQuizAction;
+        closeLeaveQuizModal();
+        if (fn) fn();
+      });
+      leaveQuizModal.addEventListener("click", (e) => {
+        if (e.target === leaveQuizModal) {
+          closeLeaveQuizModal();
+          focusAndScroll(document.getElementById("quiz-description-box"));
+        }
       });
 
       document.getElementById("setting-show-svg-quiz").addEventListener("change", (e) => {
@@ -6637,6 +6962,13 @@
         if (tag === "input" || tag === "textarea" || tag === "select") return;
         if (shortcutsModal.classList.contains("open")) {
           if (e.key === "Escape") closeShortcutsModal();
+          return;
+        }
+        if (leaveQuizModal.classList.contains("open")) {
+          if (e.key === "Escape") {
+            closeLeaveQuizModal();
+            focusAndScroll(document.getElementById("quiz-description-box"));
+          }
           return;
         }
         if (resetModal.classList.contains("open")) {
@@ -6779,6 +7111,69 @@
          ========================================================= */
       applyTheme();
       renderHome();
+      replaceAppHistory({ view: "home", studyDetail: false, studyId: currentStudyId, quizScreen: "setup" }, "#home");
+
+      window.addEventListener("popstate", (e) => {
+        if (shortcutsModal.classList.contains("open")) closeShortcutsModal();
+        if (resetModal.classList.contains("open")) resetModal.classList.remove("open");
+        if (leaveQuizModal.classList.contains("open")) {
+          closeLeaveQuizModal();
+        }
+
+        const st = e.state || { view: "home", studyDetail: false, studyId: currentStudyId, quizScreen: "setup" };
+        if (isQuizInProgress() && (st.view !== "quiz" || st.quizScreen !== "active")) {
+          pushAppHistory({ view: "quiz", studyDetail: false, studyId: currentStudyId, quizScreen: "active" }, "#quiz-active");
+          openLeaveQuizModal(() => {
+            clearAutoAdvance();
+            quizSession = null;
+            exitQuizFullscreen();
+            if (st.view === "quiz") {
+              document.getElementById("quiz-active").style.display = "none";
+              document.getElementById("quiz-summary").style.display = "none";
+              document.getElementById("quiz-setup").style.display = "block";
+              focusAndScroll(document.querySelector("#quiz-setup h3"));
+            } else {
+              switchView(st.view || "home", { skipHistory: true });
+            }
+          });
+          return;
+        }
+        const targetView = st.view || "home";
+
+        if (targetView === "study") {
+          studyDetailOpen = Boolean(st.studyDetail);
+          if (st.studyId) currentStudyId = st.studyId;
+          switchView("study", { skipHistory: true, keepStudyDetail: true });
+          if (studyDetailOpen) {
+            focusAndScroll(document.getElementById("study-detail-heading"));
+          } else {
+            const activeBtn = document.querySelector('#study-list-container [data-study-id="' + currentStudyId + '"]');
+            if (activeBtn) { activeBtn.focus({ preventScroll: true }); activeBtn.scrollIntoView({ block: "nearest", behavior: "auto" }); }
+          }
+          return;
+        }
+
+        if (targetView === "quiz") {
+          switchView("quiz", { skipHistory: true });
+          const qs = st.quizScreen || "setup";
+          if (qs === "summary" && quizSession) {
+            document.getElementById("quiz-setup").style.display = "none";
+            document.getElementById("quiz-active").style.display = "none";
+            document.getElementById("quiz-summary").style.display = "block";
+            focusAndScroll(document.getElementById("quiz-summary-heading"));
+          } else {
+            clearAutoAdvance();
+            exitQuizFullscreen();
+            document.getElementById("quiz-active").style.display = "none";
+            document.getElementById("quiz-summary").style.display = "none";
+            document.getElementById("quiz-setup").style.display = "block";
+            focusAndScroll(document.querySelector("#quiz-setup h3"));
+          }
+          return;
+        }
+
+        switchView(targetView, { skipHistory: true });
+      });
       renderStudy();
       renderStats();
     })();
