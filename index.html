@@ -828,6 +828,8 @@
           <button type="button" class="btn btn-secondary" id="btn-launch-tricky">Practice Look-Alikes</button>
           <button type="button" class="btn btn-secondary" id="btn-launch-bookmarked">Practice Bookmarked</button>
           <button type="button" class="btn btn-secondary" id="btn-launch-endless">Endless Streak</button>
+          <button type="button" class="btn btn-secondary" id="btn-launch-lie">Spot the Error</button>
+          <button type="button" class="btn btn-secondary" id="btn-launch-chain">Flag Chain</button>
           <button type="button" class="btn btn-secondary" id="btn-start-quiz">Practice Selected Set</button>
         </div>
         <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);">
@@ -5777,30 +5779,77 @@
               osc.stop(now + i * 0.08 + 0.24);
             });
           } else if (type === "fanfare") {
-            const notes = [
-              { freq: 523.25, start: 0.00, dur: 0.14 },
-              { freq: 523.25, start: 0.15, dur: 0.14 },
-              { freq: 523.25, start: 0.30, dur: 0.14 },
-              { freq: 659.25, start: 0.46, dur: 0.22 },
-              { freq: 587.33, start: 0.68, dur: 0.16 },
-              { freq: 659.25, start: 0.86, dur: 0.18 },
-              { freq: 783.99, start: 1.06, dur: 0.24 },
-              { freq: 1046.50, start: 1.32, dur: 0.65 }
+            const masterFilter = audioCtx.createBiquadFilter();
+            masterFilter.type = "lowpass";
+            masterFilter.frequency.setValueAtTime(2400, now);
+            masterFilter.connect(audioCtx.destination);
+
+            const melody = [
+              // Opening heroic trumpet call
+              { freq: 523.25, start: 0.00, dur: 0.14, vol: 0.09 },
+              { freq: 523.25, start: 0.15, dur: 0.14, vol: 0.09 },
+              { freq: 523.25, start: 0.30, dur: 0.14, vol: 0.09 },
+              { freq: 659.25, start: 0.46, dur: 0.34, vol: 0.10 },
+              { freq: 783.99, start: 0.84, dur: 0.20, vol: 0.10 },
+              { freq: 659.25, start: 1.06, dur: 0.18, vol: 0.09 },
+              { freq: 783.99, start: 1.26, dur: 0.36, vol: 0.11 },
+              // Soaring second phrase
+              { freq: 880.00, start: 1.66, dur: 0.22, vol: 0.10 },
+              { freq: 783.99, start: 1.90, dur: 0.20, vol: 0.09 },
+              { freq: 698.46, start: 2.12, dur: 0.20, vol: 0.09 },
+              { freq: 659.25, start: 2.34, dur: 0.22, vol: 0.09 },
+              { freq: 587.33, start: 2.58, dur: 0.18, vol: 0.09 },
+              { freq: 783.99, start: 2.78, dur: 0.26, vol: 0.11 },
+              // Rising arpeggio into grand final chord
+              { freq: 523.25, start: 3.08, dur: 0.14, vol: 0.10 },
+              { freq: 659.25, start: 3.22, dur: 0.14, vol: 0.10 },
+              { freq: 783.99, start: 3.36, dur: 0.14, vol: 0.10 }
             ];
-            notes.forEach(n => {
-              ["triangle", "sine"].forEach((wave, idx) => {
+
+            const bassAndChords = [
+              { freq: 261.63, start: 0.00, dur: 0.44, vol: 0.06 },
+              { freq: 196.00, start: 0.46, dur: 0.76, vol: 0.06 },
+              { freq: 261.63, start: 1.26, dur: 0.36, vol: 0.07 },
+              { freq: 349.23, start: 1.66, dur: 0.62, vol: 0.06 },
+              { freq: 196.00, start: 2.34, dur: 0.68, vol: 0.07 },
+              // Grand sustained final C major chord (C3, C4, G4, C5, E5, G5, C6)
+              { freq: 130.81, start: 3.52, dur: 1.25, vol: 0.07 },
+              { freq: 261.63, start: 3.52, dur: 1.25, vol: 0.07 },
+              { freq: 392.00, start: 3.52, dur: 1.20, vol: 0.06 },
+              { freq: 523.25, start: 3.52, dur: 1.20, vol: 0.07 },
+              { freq: 659.25, start: 3.52, dur: 1.20, vol: 0.06 },
+              { freq: 783.99, start: 3.52, dur: 1.20, vol: 0.06 },
+              { freq: 1046.50, start: 3.52, dur: 1.25, vol: 0.09 }
+            ];
+
+            melody.forEach(n => {
+              [["sawtooth", 0.55], ["triangle", 0.45]].forEach(([wave, mult]) => {
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
                 osc.type = wave;
                 osc.frequency.setValueAtTime(n.freq, now + n.start);
-                const vol = idx === 0 ? 0.08 : 0.05;
-                gain.gain.setValueAtTime(vol, now + n.start);
+                gain.gain.setValueAtTime(0.001, now + n.start);
+                gain.gain.linearRampToValueAtTime(n.vol * mult, now + n.start + 0.02);
                 gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
                 osc.connect(gain);
-                gain.connect(audioCtx.destination);
+                gain.connect(masterFilter);
                 osc.start(now + n.start);
-                osc.stop(now + n.start + n.dur + 0.02);
+                osc.stop(now + n.start + n.dur + 0.03);
               });
+            });
+
+            bassAndChords.forEach(n => {
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              osc.type = "triangle";
+              osc.frequency.setValueAtTime(n.freq, now + n.start);
+              gain.gain.setValueAtTime(0.001, now + n.start);
+              gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.03);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+              osc.connect(gain);
+              gain.connect(masterFilter);
+              osc.start(now + n.start);
+              osc.stop(now + n.start + n.dur + 0.04);
             });
           }
         } catch (e) {
@@ -5927,6 +5976,16 @@
 
       document.getElementById("btn-launch-endless").addEventListener("click", () => {
         document.getElementById("quiz-mode").value = "endless";
+        startQuiz();
+      });
+
+      document.getElementById("btn-launch-lie").addEventListener("click", () => {
+        document.getElementById("quiz-mode").value = "lie";
+        startQuiz();
+      });
+
+      document.getElementById("btn-launch-chain").addEventListener("click", () => {
+        document.getElementById("quiz-mode").value = "chain";
         startQuiz();
       });
 
