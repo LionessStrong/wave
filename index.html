@@ -776,6 +776,7 @@
               <option value="Smart">Smart Review (Due &amp; Missed Flags)</option>
               <option value="Tricky">Tricky Look-Alikes Only</option>
               <option value="Missed">Missed Flags Only</option>
+              <option value="Unmastered">Unmastered Flags Only</option>
               <option value="Bookmarked">Bookmarked Flags Only</option>
               <option value="Family:Nordic Cross">Family: Nordic Crosses</option>
               <option value="Family:Pan-Arab">Family: Pan-Arab Colors</option>
@@ -792,6 +793,8 @@
               <option value="reverse">Reverse: Pick Matching Description</option>
               <option value="odd">Odd One Out (Spot the Mismatch)</option>
               <option value="endless">Endless Streak (Until First Miss)</option>
+              <option value="lie">Spot the Error (Lie Detector)</option>
+              <option value="chain">Flag Chain (Linked Traits)</option>
               <option value="type">Type Country Name</option>
             </select>
           </div>
@@ -851,6 +854,7 @@
         </div>
 
         <h3 id="quiz-prompt-title">Identify This Flag</h3>
+        <div id="quiz-chain-banner" class="note-block" style="display:none; margin-bottom:10px;"></div>
         <div id="quiz-description-box" class="desc-block" tabindex="-1">
           <p id="quiz-description-text"></p>
         </div>
@@ -5562,6 +5566,7 @@
         mastered: [],
         missed: [],
         bookmarks: [],
+        notes: {},
         history: {},
         achievements: [],
         quizStats: {
@@ -5694,6 +5699,7 @@
             mastered: Array.isArray(parsed.mastered) ? parsed.mastered : [],
             missed: Array.isArray(parsed.missed) ? parsed.missed : [],
             bookmarks: Array.isArray(parsed.bookmarks) ? parsed.bookmarks : [],
+            notes: (parsed.notes && typeof parsed.notes === "object") ? parsed.notes : {},
             history: (parsed.history && typeof parsed.history === "object") ? parsed.history : {},
             achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
             quizStats: Object.assign({ correctIds: [], lookAlikeCorrect: 0, fiveStarRounds: 0, continentPerfects: 0, bestEndless: 0 }, parsed.quizStats || {}),
@@ -6139,6 +6145,13 @@
           '<div><dt>Capital</dt><dd>' + escapeHtml(flag.capital) + '</dd></div>' +
           '<div><dt>Pattern</dt><dd>' + escapeHtml(flag.pattern) + '</dd></div>' +
           '<div><dt>Aspect Ratio</dt><dd>' + escapeHtml(flag.ratio) + '</dd></div>' +
+          '<div><dt>Quiz Record</dt><dd>' + (function() {
+            const h = appState.history[flag.id];
+            const t = h ? (h.correct + h.wrong) : 0;
+            if (t === 0) return "Not quizzed yet";
+            const p = Math.round((h.correct / t) * 100);
+            return h.correct + " / " + t + " (" + p + "%)";
+          })() + '</dd></div>' +
           '</dl>' +
           '<div class="desc-block">' +
           '<h4 style="margin:0 0 6px;">Quick Overview</h4>' +
@@ -6157,6 +6170,13 @@
             '</div>'
           ) : '') +
           (flag.lookAlikeNote ? '<div class="note-block"><strong>Look-Alike Tip:</strong> ' + escapeHtml(flag.lookAlikeNote) + '</div>' : '') +
+          '<div class="desc-block">' +
+          '<label for="study-note-input" style="display:block; margin-bottom:6px;"><strong>My Memory Tip (Personal Note)</strong></label>' +
+          '<textarea id="study-note-input" rows="2" style="width:100%; padding:10px; border-radius:8px; border:2px solid var(--border); background:var(--surface); color:var(--text); font:inherit;" placeholder="Write your own memory trick for this flag...">' + escapeHtml((appState.notes && appState.notes[flag.id]) || "") + '</textarea>' +
+          '<div class="btn-row" style="margin-top:8px;">' +
+          '<button type="button" class="btn btn-secondary" id="btn-study-save-note">Save Memory Tip</button>' +
+          '<span id="study-note-status" class="shortcut-bar" aria-live="polite" style="margin:0;"></span>' +
+          '</div></div>' +
           '<div class="btn-row" style="margin-top:16px;">' +
           '<button type="button" class="btn btn-secondary" id="btn-study-read">Read Aloud (<kbd>R</kbd>)</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-study-bookmark">' + (appState.bookmarks.includes(flag.id) ? "Bookmarked (Remove)" : "Bookmark") + '</button>' +
@@ -6164,6 +6184,21 @@
           '<button type="button" class="btn btn-secondary" id="btn-study-prev" ' + (idx <= 0 ? "disabled" : "") + '>Previous</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-study-next" ' + (idx >= filteredList.length - 1 ? "disabled" : "") + '>Next (<kbd>N</kbd>)</button>' +
           '</div>';
+
+        document.getElementById("btn-study-save-note").addEventListener("click", () => {
+          if (!appState.notes || typeof appState.notes !== "object") appState.notes = {};
+          const val = document.getElementById("study-note-input").value.trim();
+          if (val) {
+            appState.notes[flag.id] = val;
+            document.getElementById("study-note-status").textContent = "Memory tip saved.";
+            announce("polite", "Memory tip saved for " + flag.name + ".");
+          } else {
+            delete appState.notes[flag.id];
+            document.getElementById("study-note-status").textContent = "Memory tip cleared.";
+            announce("polite", "Memory tip cleared for " + flag.name + ".");
+          }
+          saveState();
+        });
 
         document.getElementById("btn-study-read").addEventListener("click", () => {
           const vf = VARIANT_FLAGS[flag.id]; speakText(flag.name + ". " + flag.detailedDescription + (vf ? " " + vf.heading + ": " + vf.description : "") + " " + (flag.lookAlikeNote || ""));
@@ -6254,15 +6289,149 @@
           .trim();
       }
 
-      function startQuiz() {
+      function findChainLinkReason(a, b) {
+        if (a.trickyGroup && a.trickyGroup === b.trickyGroup) return "Both belong to the " + a.trickyGroup + " family";
+        if (a.pattern === b.pattern) return "Both share a " + a.pattern + " layout";
+        const traits = [
+          ["star", "Both feature a star"],
+          ["crescent", "Both feature a crescent"],
+          ["cross", "Both feature a cross"],
+          ["sun", "Both feature a sun"],
+          ["eagle", "Both feature an eagle"],
+          ["lion", "Both feature a lion"],
+          ["shield", "Both feature a shield"],
+          ["red", "Both use red"],
+          ["blue", "Both use blue"],
+          ["green", "Both use green"],
+          ["yellow", "Both use yellow"]
+        ];
+        const ta = (a.detailedDescription || "").toLowerCase();
+        const tb = (b.detailedDescription || "").toLowerCase();
+        for (let i = 0; i < traits.length; i++) {
+          if (ta.includes(traits[i][0]) && tb.includes(traits[i][0])) return traits[i][1];
+        }
+        if (a.continent === b.continent) return "Both are in " + a.continent;
+        return "Continuing the world tour";
+      }
+
+      function buildFlagChain(pool, targetLen) {
+        const remaining = shuffle(pool);
+        const questions = [];
+        const reasons = [];
+        if (remaining.length === 0) return { questions, reasons };
+        questions.push(remaining.shift());
+        reasons.push("");
+        while (questions.length < targetLen && remaining.length > 0) {
+          const prev = questions[questions.length - 1];
+          let bestIdx = 0;
+          let bestScore = -1;
+          for (let i = 0; i < remaining.length; i++) {
+            const cand = remaining[i];
+            let score = 0;
+            if (prev.trickyGroup && prev.trickyGroup === cand.trickyGroup) score = 5;
+            else if (prev.pattern === cand.pattern) score = 4;
+            else {
+              const reason = findChainLinkReason(prev, cand);
+              if (reason.startsWith("Both feature")) score = 3;
+              else if (reason.startsWith("Both use")) score = 2;
+              else if (prev.continent === cand.continent) score = 1;
+            }
+            if (score > bestScore) {
+              bestScore = score;
+              bestIdx = i;
+              if (score >= 4) break;
+            }
+          }
+          const next = remaining.splice(bestIdx, 1)[0];
+          reasons.push("Chain Link from " + prev.name + ": " + findChainLinkReason(prev, next) + ".");
+          questions.push(next);
+        }
+        return { questions, reasons };
+      }
+
+      function buildLieQuestion(flag) {
+        const desc = flag.detailedDescription || "";
+        const lower = desc.toLowerCase();
+        const candidates = [];
+
+        const orderSwaps = [
+          [/\btop to bottom\b/i, "bottom to top"],
+          [/\bleft edge to the right edge\b/i, "right edge to the left edge"],
+          [/\bleft to right\b/i, "right to left"],
+          [/\bupper-left\b/i, "lower-right"],
+          [/\btop half\b/i, "bottom half"],
+          [/\bupper half\b/i, "lower half"]
+        ];
+        for (const [re, rep] of orderSwaps) {
+          if (re.test(desc)) {
+            candidates.push({ category: "order", text: desc.replace(re, rep), correction: "Order/Position was changed to '" + rep + "'." });
+            break;
+          }
+        }
+
+        const layoutSwaps = [
+          [/\bhorizontal\b/i, "vertical"],
+          [/\bvertical\b/i, "horizontal"],
+          [/\bdiagonal\b/i, "horizontal"],
+          [/\boff-center\b/i, "centered"]
+        ];
+        for (const [re, rep] of layoutSwaps) {
+          if (re.test(desc)) {
+            candidates.push({ category: "layout", text: desc.replace(re, rep), correction: "Layout was changed to '" + rep + "'." });
+            break;
+          }
+        }
+
+        const symbolSwaps = [
+          [/\bfive-pointed star\b/i, "crescent moon"],
+          [/\bcrescent\b/i, "cross"],
+          [/\bsun\b/i, "five-pointed star"],
+          [/\beagle\b/i, "lion"],
+          [/\blion\b/i, "eagle"],
+          [/\bwithout any central emblem\b/i, "with a centered gold star"],
+          [/\bcoat of arms\b/i, "single gold star"],
+          [/\bcross\b/i, "circle"]
+        ];
+        for (const [re, rep] of symbolSwaps) {
+          if (re.test(desc)) {
+            candidates.push({ category: "symbol", text: desc.replace(re, rep), correction: "Symbol/Emblem was changed to '" + rep + "'." });
+            break;
+          }
+        }
+
+        const colorChoices = [
+          ["red", "purple"],
+          ["blue", "orange"],
+          ["green", "pink"],
+          ["white", "black"],
+          ["yellow", "brown"],
+          ["gold", "silver"]
+        ];
+        for (const [orig, alt] of colorChoices) {
+          const re = new RegExp("\\b" + orig + "\\b", "i");
+          if (re.test(desc) && !lower.includes(alt)) {
+            candidates.push({ category: "colors", text: desc.replace(re, alt), correction: "Color '" + orig + "' was replaced with '" + alt + "'." });
+            break;
+          }
+        }
+
+        if (candidates.length === 0) return null;
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      function startQuiz(customPool, customLabel) {
         clearAutoAdvance();
         stopSpeech();
-        const scope = document.getElementById("quiz-scope").value;
-        const mode = document.getElementById("quiz-mode").value;
-        const count = Number(document.getElementById("quiz-count").value);
+        const hasCustom = Array.isArray(customPool) && customPool.length > 0;
+        const scope = hasCustom ? (customLabel || "Session Missed Flags") : document.getElementById("quiz-scope").value;
+        let mode = document.getElementById("quiz-mode").value;
+        if (hasCustom && mode === "odd") mode = "mc";
+        const count = hasCustom ? customPool.length : Number(document.getElementById("quiz-count").value);
 
-        let pool = FLAGS.slice();
-        if (scope.startsWith("Family:")) {
+        let pool = hasCustom ? customPool.slice() : FLAGS.slice();
+        if (hasCustom) {
+          // Use customPool directly
+        } else if (scope.startsWith("Family:")) {
           const fam = scope.slice(7);
           if (fam === "Slavic Tricolor") {
             pool = pool.filter(f => f.trickyGroup === "Slavic Tricolor" || f.trickyGroup === "Red-White-Blue");
@@ -6291,6 +6460,8 @@
           pool = pool.filter(f => Boolean(f.trickyGroup));
         } else if (scope === "Missed") {
           pool = pool.filter(f => appState.missed.includes(f.id));
+        } else if (scope === "Unmastered") {
+          pool = pool.filter(f => !appState.mastered.includes(f.id));
         } else if (scope === "Bookmarked") {
           pool = pool.filter(f => appState.bookmarks.includes(f.id));
         } else if (scope !== "All") {
@@ -6305,10 +6476,22 @@
           return;
         }
 
-        const questions = mode === "endless"
-          ? shuffle(pool)
-          : (scope === "Smart" ? pool : shuffle(pool)).slice(0, Math.min(count, pool.length));
+        let questions;
+        let chainReasons = [];
+        if (mode === "chain") {
+          const built = buildFlagChain(pool, Math.min(count, pool.length));
+          questions = built.questions;
+          chainReasons = built.reasons;
+        } else if (mode === "lie") {
+          const withLies = shuffle(pool).filter(f => Boolean(buildLieQuestion(f)));
+          questions = (withLies.length > 0 ? withLies : shuffle(pool)).slice(0, Math.min(count, pool.length));
+        } else {
+          questions = mode === "endless"
+            ? shuffle(pool)
+            : (scope === "Smart" ? pool : shuffle(pool)).slice(0, Math.min(count, pool.length));
+        }
         quizSession = {
+          chainReasons,
           questions,
           pool,
           scope,
@@ -6371,7 +6554,24 @@
         const promptTitle = document.getElementById("quiz-prompt-title");
         const descEl = document.getElementById("quiz-description-text");
         const expandBtn = document.getElementById("btn-quiz-expand");
-        if (quizSession.mode === "reverse") {
+        const chainBanner = document.getElementById("quiz-chain-banner");
+        if (quizSession.mode === "chain" && quizSession.chainReasons && quizSession.chainReasons[quizSession.index]) {
+          chainBanner.style.display = "block";
+          chainBanner.textContent = quizSession.chainReasons[quizSession.index];
+        } else {
+          chainBanner.style.display = "none";
+          chainBanner.textContent = "";
+        }
+
+        quizSession.currentLie = null;
+        if (quizSession.mode === "lie") {
+          const lie = buildLieQuestion(q);
+          quizSession.currentLie = lie;
+          promptTitle.textContent = "Spot the Error: " + q.name;
+          descEl.textContent = lie ? lie.text : q.detailedDescription;
+          expandBtn.style.display = "none";
+          visWrap.style.display = "none";
+        } else if (quizSession.mode === "reverse") {
           promptTitle.textContent = "Which Description Matches This Flag?";
           descEl.textContent = q.name + " (" + q.continent + ")";
           expandBtn.style.display = "none";
@@ -6404,13 +6604,19 @@
 
         const mcArea = document.getElementById("quiz-mc-area");
         const typeForm = document.getElementById("quiz-type-form");
-
-        if (quizSession.mode === "mc" || quizSession.mode === "reverse" || quizSession.mode === "odd" || quizSession.mode === "endless") {
+        if (quizSession.mode === "mc" || quizSession.mode === "reverse" || quizSession.mode === "odd" || quizSession.mode === "endless" || quizSession.mode === "chain" || quizSession.mode === "lie") {
           mcArea.style.display = "grid";
           typeForm.style.display = "none";
 
           let choices;
-          if (quizSession.mode === "odd") {
+          if (quizSession.mode === "lie") {
+            choices = [
+              { id: "colors", name: "Colors (a color was swapped)" },
+              { id: "order", name: "Order / Position (direction or placement swapped)" },
+              { id: "layout", name: "Layout / Orientation (stripe direction or shape)" },
+              { id: "symbol", name: "Symbol / Emblem (emblem added, removed, or changed)" }
+            ];
+          } else if (quizSession.mode === "odd") {
             choices = quizSession.oddChoices;
           } else {
             const sameGroup = FLAGS.filter(f => f.id !== q.id && (f.trickyGroup && f.trickyGroup === q.trickyGroup));
@@ -6473,8 +6679,9 @@
         const box = document.getElementById("quiz-hint-box");
         quizSession.hintLevel = Math.min(2, quizSession.hintLevel + 1);
         let msg = "";
+        const personalTip = (appState.notes && appState.notes[q.id]) ? appState.notes[q.id] : "";
         if (quizSession.hintLevel === 1) {
-          msg = "Hint 1: Pattern is " + q.pattern + ", type is " + (q.category || "Sovereign State") + ".";
+          msg = (personalTip ? "My Memory Tip: " + personalTip + " — " : "") + "Hint 1: Pattern is " + q.pattern + ", type is " + (q.category || "Sovereign State") + ".";
         } else {
           msg = "Hint 2: Continent is " + q.continent + ", and the capital city is " + q.capital + ".";
         }
@@ -6486,6 +6693,10 @@
       function handleMcAnswer(choiceId) {
         if (!quizSession || quizSession.answered) return;
         const q = quizSession.questions[quizSession.index];
+        if (quizSession.mode === "lie" && quizSession.currentLie) {
+          submitAnswer(choiceId === quizSession.currentLie.category);
+          return;
+        }
         submitAnswer(choiceId === q.id);
       }
 
@@ -6527,6 +6738,14 @@
         h.lastSeen = Date.now();
         if (isCorrect) h.correct += 1; else h.wrong += 1;
         appState.history[q.id] = h;
+
+        const flagTotal = h.correct + h.wrong;
+        const flagAcc = flagTotal > 0 ? (h.correct / flagTotal) * 100 : 0;
+        if (h.correct >= 2 && flagAcc > 80) {
+          if (!appState.mastered.includes(q.id)) appState.mastered.push(q.id);
+        } else if (flagTotal > 0 && flagAcc <= 80) {
+          appState.mastered = appState.mastered.filter(id => id !== q.id);
+        }
 
         if (isCorrect) {
           quizSession.score += 1;
@@ -6574,6 +6793,7 @@
         fb.innerHTML =
           '<h4 style="margin:0 0 8px;">' + (isCorrect ? "Correct! That is " + escapeHtml(q.name) + "." : "Not quite — the correct answer is " + escapeHtml(q.name) + ".") + '</h4>' +
           '<div class="flag-visual-wrap" aria-hidden="true" style="margin-bottom:12px;"><div class="flag-svg-box">' + renderFlagVisual(q) + '</div></div>' +
+          (quizSession.mode === "lie" && quizSession.currentLie ? '<p><strong>Error Detail:</strong> ' + escapeHtml(quizSession.currentLie.correction) + '</p><p><strong>True Description:</strong> ' + escapeHtml(q.detailedDescription) + '</p>' : '') +
           '<p><strong>Symbolism:</strong> ' + escapeHtml(q.symbolism) + '</p>' +
           (q.lookAlikeNote ? '<p><strong>Look-Alike Note:</strong> ' + escapeHtml(q.lookAlikeNote) + '</p>' : '') +
           '<button type="button" class="btn btn-primary" id="btn-quiz-next">' + ((isLast || quizSession.endedByMiss) ? "Finish &amp; See Results" : "Next Question (<kbd>N</kbd>)") + '</button>';
@@ -6653,7 +6873,8 @@
           '<p>You scored <strong>' + quizSession.score + ' out of ' + total + '</strong> (' + pct + '%) in ' + secs + ' seconds.</p>' +
           missedHtml +
           '<div class="btn-row" style="margin-top:16px;">' +
-          '<button type="button" class="btn btn-primary" id="btn-quiz-again">Play Another Quiz</button>' +
+          (quizSession.missedInSession.length > 0 ? '<button type="button" class="btn btn-primary" id="btn-quiz-missed-now">Quiz Missed Flags Now</button>' : '') +
+          '<button type="button" class="btn ' + (quizSession.missedInSession.length > 0 ? 'btn-secondary' : 'btn-primary') + '" id="btn-quiz-again">Play Another Quiz</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-copy-result">Copy Result</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-share-png">Share / Save PNG</button>' +
           '<button type="button" class="btn btn-secondary" id="btn-quiz-to-setup">Change Quiz Settings</button>' +
@@ -6701,6 +6922,13 @@
           });
         });
 
+        const missedNowBtn = document.getElementById("btn-quiz-missed-now");
+        if (missedNowBtn) {
+          const missedCopy = quizSession.missedInSession.slice();
+          missedNowBtn.addEventListener("click", () => {
+            startQuiz(missedCopy, "Missed in Last Round");
+          });
+        }
         document.getElementById("btn-quiz-again").addEventListener("click", startQuiz);
         document.getElementById("btn-quiz-to-setup").addEventListener("click", () => {
           if (history.state && history.state.view === "quiz" && history.state.quizScreen !== "setup") {
@@ -7002,7 +7230,7 @@
             revealQuizHint();
           } else if (key === "n" && quizSession.answered) {
             nextQuizStep();
-          } else if (["1", "2", "3", "4"].includes(key) && ["mc", "reverse", "odd", "endless"].includes(quizSession.mode) && !quizSession.answered) {
+          } else if (["1", "2", "3", "4"].includes(key) && ["mc", "reverse", "odd", "endless", "chain", "lie"].includes(quizSession.mode) && !quizSession.answered) {
             const btns = document.querySelectorAll("#quiz-mc-area button");
             const idx = Number(key) - 1;
             if (btns[idx]) btns[idx].click();
