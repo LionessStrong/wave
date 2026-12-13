@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark light">
   <title>Wave — Accessible Offline Flag Learning &amp; Quiz</title>
   <style>
     :root {
@@ -93,6 +94,10 @@
 
     .skip-link:focus {
       top: 12px;
+    }
+
+    [tabindex="-1"] {
+      scroll-margin-top: 16px;
     }
 
     :focus-visible {
@@ -453,6 +458,8 @@
     .flag-svg-box svg,
     .flag-svg-box img {
       forced-color-adjust: none;
+      color-scheme: light only;
+      filter: none;
     }
 
     .flag-svg-box svg,
@@ -618,7 +625,7 @@
       <nav aria-label="Primary">
         <button type="button" class="nav-btn" data-nav="home" aria-current="page">Home</button>
         <button type="button" class="nav-btn" data-nav="study">Study</button>
-        <button type="button" class="nav-btn" data-nav="quiz">Practice</button>
+        <button type="button" class="nav-btn" data-nav="quiz">Quiz</button>
         <button type="button" class="nav-btn" data-nav="compare">Compare</button>
         <button type="button" class="nav-btn" data-nav="stats">Stats</button>
         <button type="button" class="nav-btn" data-nav="settings">Settings</button>
@@ -635,12 +642,6 @@
         <p>Wave is a one-of-a-kind, single-file offline HTML/JS app built for blind and visually impaired learners to identify 253 country and territory flags. The project is shepherded by a screen reader user who didn't have anything like this when he started his quest to master flag identification.</p>
         <p>Learning to identify flags is traditionally an ocularcentric hobby. Wave is here to flip the game. Learners can master flags simply by following the clear, jargon-free descriptions, and the quizzes are structured to put this logocentric approach first.</p>
 
-        <div class="btn-row" role="group" aria-label="Main modes" style="margin-top: 20px;">
-          <button type="button" class="btn btn-primary" data-nav="study">Study</button>
-          <button type="button" class="btn btn-primary" data-nav="quiz">Practice</button>
-          <button type="button" class="btn btn-secondary" data-nav="compare">Compare</button>
-          <button type="button" class="btn btn-secondary" data-nav="stats">Stats</button>
-        </div>
       </div>
     </section>
 
@@ -648,6 +649,7 @@
     <section id="view-study" class="view" aria-labelledby="study-heading">
       <h2 id="study-heading">Study Flags</h2>
 
+      <div id="study-list-screen">
       <div class="card">
         <div class="controls-grid">
           <div class="field">
@@ -729,12 +731,16 @@
         </div>
       </div>
 
-      <div class="study-layout">
-        <div>
-          <h3 id="study-list-heading" class="sr-only">Filtered Flag List</h3>
-          <ul id="study-flag-list" class="flag-list" aria-labelledby="study-list-heading"></ul>
-        </div>
+      <div>
+        <h3 id="study-list-heading" class="sr-only">Filtered Flag List</h3>
+        <ul id="study-flag-list" class="flag-list" aria-labelledby="study-list-heading"></ul>
+      </div>
+      </div>
 
+      <div id="study-detail-screen" style="display:none;">
+        <div class="btn-row" style="margin-bottom: 14px;">
+          <button type="button" class="btn btn-secondary" id="btn-study-back">&larr; Back to Flag List</button>
+        </div>
         <article id="study-detail" class="card" aria-live="polite">
           <!-- Populated dynamically -->
         </article>
@@ -743,7 +749,7 @@
 
     <!-- QUIZ VIEW -->
     <section id="view-quiz" class="view" aria-labelledby="quiz-heading">
-      <h2 id="quiz-heading">Practice Mode</h2>
+      <h2 id="quiz-heading">Quiz Mode</h2>
 
       <div id="quiz-setup" class="card">
         <h3>Configure Your Quiz</h3>
@@ -791,6 +797,9 @@
               <option value="999">All Matching Flags</option>
             </select>
           </div>
+        </div>
+        <div class="btn-row" style="margin-bottom: 14px;">
+          <button type="button" class="btn btn-secondary" id="btn-quiz-auto-next-setup" aria-pressed="true">Auto-Next After Correct: On</button>
         </div>
         <div style="margin-top: 8px; margin-bottom: 18px;">
           <h4 style="margin: 0 0 10px;">Practice by Continent</h4>
@@ -845,6 +854,7 @@
           <button type="button" class="btn btn-secondary" id="btn-quiz-read">Read Description (<kbd>R</kbd>)</button>
           <button type="button" class="btn btn-secondary" id="btn-quiz-hint">Show Hint (<kbd>H</kbd>)</button>
           <button type="button" class="btn btn-secondary" id="btn-quiz-expand" style="display:none;">Full Description</button>
+          <button type="button" class="btn btn-secondary" id="btn-quiz-auto-next-active" aria-pressed="true">Auto-Next: On</button>
         </div>
 
         <div id="quiz-mc-area" class="options-grid" role="group" aria-label="Answer choices"></div>
@@ -907,7 +917,7 @@
           <span class="stat-value" id="stats-mastered">0 / 253</span>
         </div>
         <div class="stat-box">
-          <span class="stat-label">Practice Accuracy</span>
+          <span class="stat-label">Quiz Accuracy</span>
           <span class="stat-value" id="stats-accuracy">0%</span>
         </div>
         <div class="stat-box">
@@ -921,7 +931,7 @@
       </div>
 
       <div class="card">
-        <h3>Practice Achievements</h3>
+        <h3>Quiz Achievements</h3>
         <div id="achievements-list"></div>
       </div>
 
@@ -996,7 +1006,7 @@
       <h3 id="shortcuts-modal-title">Keyboard Shortcuts</h3>
       <ul style="padding-left:20px; margin: 0 0 16px;">
         <li><kbd>R</kbd> — Read flag description (or comparison / options) aloud</li>
-        <li><kbd>H</kbd> — Show next hint in Practice Mode</li>
+        <li><kbd>H</kbd> — Show next hint in Quiz Mode</li>
         <li><kbd>N</kbd> — Move to next flag or next question</li>
         <li><kbd>1</kbd>–<kbd>4</kbd> — Pick multiple-choice or reverse option</li>
         <li><kbd>?</kbd> — Open this keyboard shortcuts guide</li>
@@ -5437,13 +5447,74 @@
           theme: "dark",
           concise: false,
           audio: true,
-          showSvgInQuiz: false
+          showSvgInQuiz: false,
+          autoAdvanceCorrect: true
         }
       };
 
       let appState = loadState();
       let currentStudyId = FLAGS[0].id;
+      let studyDetailOpen = false;
       let quizSession = null;
+      let autoAdvanceTimer = null;
+
+      function enterQuizFullscreen() {
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            if (el.requestFullscreen) {
+              const p = el.requestFullscreen();
+              if (p && typeof p.catch === "function") p.catch(() => {});
+            } else if (el.webkitRequestFullscreen) {
+              el.webkitRequestFullscreen();
+            }
+          }
+        } catch (e) {}
+      }
+
+      function exitQuizFullscreen() {
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            const p = document.exitFullscreen();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        } catch (e) {}
+      }
+
+      function clearAutoAdvance() {
+        if (autoAdvanceTimer) {
+          clearTimeout(autoAdvanceTimer);
+          autoAdvanceTimer = null;
+        }
+      }
+
+      function isAutoNextOn() {
+        return appState.settings.autoAdvanceCorrect !== false;
+      }
+
+      function syncAutoNextButtons() {
+        const on = isAutoNextOn();
+        const b1 = document.getElementById("btn-quiz-auto-next-setup");
+        const b2 = document.getElementById("btn-quiz-auto-next-active");
+        if (b1) {
+          b1.setAttribute("aria-pressed", on ? "true" : "false");
+          b1.textContent = "Auto-Next After Correct: " + (on ? "On" : "Off");
+        }
+        if (b2) {
+          b2.setAttribute("aria-pressed", on ? "true" : "false");
+          b2.textContent = "Auto-Next: " + (on ? "On" : "Off");
+        }
+      }
+
+      function toggleAutoNext() {
+        appState.settings.autoAdvanceCorrect = !isAutoNextOn();
+        if (!appState.settings.autoAdvanceCorrect) clearAutoAdvance();
+        saveState();
+        syncAutoNextButtons();
+        announce("polite", "Auto-next after correct answer turned " + (appState.settings.autoAdvanceCorrect ? "on." : "off."));
+      }
 
       function loadState() {
         try {
@@ -5605,7 +5676,16 @@
         document.documentElement.setAttribute("data-theme", appState.settings.theme === "light" ? "light" : "dark");
       }
 
+      function focusAndScroll(el) {
+        if (!el) return;
+        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
+        el.focus({ preventScroll: true });
+        el.scrollIntoView({ block: "start", behavior: "auto" });
+      }
+
       function switchView(viewName) {
+        clearAutoAdvance();
+        if (viewName !== "quiz") exitQuizFullscreen();
         stopSpeech();
         currentView = viewName;
         document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -5614,14 +5694,11 @@
           b.setAttribute("aria-current", b.dataset.nav === viewName ? "page" : "false");
         });
         if (viewName === "home") renderHome();
-        if (viewName === "study") renderStudy();
+        if (viewName === "study") { studyDetailOpen = false; renderStudy(); }
         if (viewName === "compare") renderCompare();
         if (viewName === "stats" || viewName === "settings") renderStats();
         const heading = document.querySelector("#view-" + viewName + " h2");
-        if (heading) {
-          heading.setAttribute("tabindex", "-1");
-          heading.focus();
-        }
+        focusAndScroll(heading);
       }
 
       document.querySelectorAll("[data-nav]").forEach(btn => {
@@ -5720,11 +5797,16 @@
       }
 
       function renderStudy() {
+        const listScreen = document.getElementById("study-list-screen");
+        const detailScreen = document.getElementById("study-detail-screen");
         const list = getFilteredStudyFlags();
         document.getElementById("study-count-label").textContent = "Showing " + list.length + (list.length === 1 ? " flag" : " flags");
 
         const ul = document.getElementById("study-flag-list");
         if (list.length === 0) {
+          studyDetailOpen = false;
+          listScreen.style.display = "block";
+          detailScreen.style.display = "none";
           ul.innerHTML = '<li class="flag-list-item" style="padding:14px;">No flags match your current filter.</li>';
           document.getElementById("study-detail").innerHTML = '<p>Try clearing your search or changing filters.</p>';
           return;
@@ -5734,6 +5816,16 @@
           currentStudyId = list[0].id;
         }
 
+        if (studyDetailOpen) {
+          listScreen.style.display = "none";
+          detailScreen.style.display = "block";
+          renderStudyDetail(list);
+          return;
+        }
+
+        listScreen.style.display = "block";
+        detailScreen.style.display = "none";
+
         ul.innerHTML = list.map(f => {
           const isMastered = appState.mastered.includes(f.id);
           const isCurr = f.id === currentStudyId;
@@ -5741,7 +5833,7 @@
             '<li class="flag-list-item">' +
             '<button type="button" class="flag-list-btn" data-study-id="' + f.id + '" aria-current="' + (isCurr ? "true" : "false") + '">' +
             '<span>' + escapeHtml(f.name) + '</span>' +
-            ((appState.bookmarks.includes(f.id) ? '<span class="badge">Bookmarked</span>' : '') + (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : (f.trickyGroup ? '<span class="badge badge-tricky">Look-Alike</span>' : ''))) +
+            ((appState.bookmarks.includes(f.id) ? '<span class="badge">Bookmarked</span>' : '') + (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : '')) +
             '</button></li>'
           );
         }).join("");
@@ -5749,12 +5841,12 @@
         ul.querySelectorAll("[data-study-id]").forEach(btn => {
           btn.addEventListener("click", () => {
             currentStudyId = btn.dataset.studyId;
+            studyDetailOpen = true;
             renderStudy();
-            announce("polite", "Selected " + FLAGS.find(x => x.id === currentStudyId).name);
+            focusAndScroll(document.getElementById("study-detail-heading"));
+            announce("polite", "Opened " + FLAGS.find(x => x.id === currentStudyId).name);
           });
         });
-
-        renderStudyDetail(list);
       }
 
       function renderFlagVisual(flag) {
@@ -5771,7 +5863,7 @@
         const detail = document.getElementById("study-detail");
         detail.innerHTML =
           '<div class="btn-row" style="justify-content:space-between; margin-bottom:12px;">' +
-          '<h3 style="margin:0; font-size:1.4rem;">' + escapeHtml(flag.name) + '</h3>' +
+          '<h3 id="study-detail-heading" tabindex="-1" style="margin:0; font-size:1.4rem;">' + escapeHtml(flag.name) + '</h3>' +
           '<div class="btn-row">' +
           (flag.trickyGroup ? '<span class="badge badge-tricky">' + escapeHtml(flag.trickyGroup) + '</span>' : '') +
           (isMastered ? '<span class="badge badge-mastered">Mastered</span>' : '') +
@@ -5834,6 +5926,7 @@
           if (idx > 0) {
             currentStudyId = filteredList[idx - 1].id;
             renderStudy();
+            focusAndScroll(document.getElementById("study-detail-heading"));
           }
         });
 
@@ -5841,9 +5934,18 @@
           if (idx < filteredList.length - 1) {
             currentStudyId = filteredList[idx + 1].id;
             renderStudy();
+            focusAndScroll(document.getElementById("study-detail-heading"));
           }
         });
       }
+
+      document.getElementById("btn-study-back").addEventListener("click", () => {
+        studyDetailOpen = false;
+        renderStudy();
+        const activeBtn = document.querySelector('#study-flag-list [data-study-id="' + currentStudyId + '"]');
+        if (activeBtn) { activeBtn.focus({ preventScroll: true }); activeBtn.scrollIntoView({ block: "nearest", behavior: "auto" }); }
+        announce("polite", "Returned to flag list.");
+      });
 
       ["study-search", "study-continent", "study-category", "study-color", "study-feature", "study-pattern", "study-tricky-only", "study-bookmarked-only"].forEach(id => {
         document.getElementById(id).addEventListener("input", renderStudy);
@@ -5875,6 +5977,7 @@
       }
 
       function startQuiz() {
+        clearAutoAdvance();
         stopSpeech();
         const scope = document.getElementById("quiz-scope").value;
         const mode = document.getElementById("quiz-mode").value;
@@ -5944,6 +6047,7 @@
         document.getElementById("quiz-setup").style.display = "none";
         document.getElementById("quiz-summary").style.display = "none";
         document.getElementById("quiz-active").style.display = "block";
+        enterQuizFullscreen();
         renderQuizQuestion();
       }
 
@@ -5963,6 +6067,7 @@
       });
 
       function renderQuizQuestion() {
+        clearAutoAdvance();
         stopSpeech();
         const q = quizSession.questions[quizSession.index];
         quizSession.hintLevel = 0;
@@ -6057,7 +6162,7 @@
         }
 
         announce("polite", "Question " + (quizSession.index + 1) + " of " + quizSession.questions.length + ". " + descEl.textContent);
-        document.getElementById("quiz-description-box").focus();
+        focusAndScroll(document.getElementById("quiz-description-box"));
       }
 
       document.getElementById("btn-quiz-expand").addEventListener("click", () => {
@@ -6114,12 +6219,12 @@
       });
 
       const ACHIEVEMENTS = [
-        { id: "first-10", title: "First Steps", desc: "Answer 10 flags correctly in Practice Mode", check: st => st.totalCorrect >= 10 },
-        { id: "five-star", title: "Five-Star Finish", desc: "Earn 5 stars on a Practice round of 5+ flags", check: st => st.quizStats.fiveStarRounds >= 1 },
-        { id: "streak-15", title: "Streak Master", desc: "Reach a 15-flag streak in Practice Mode", check: st => st.bestStreak >= 15 },
-        { id: "lookalike-10", title: "Look-Alike Sharpener", desc: "Identify 10 tricky look-alike flags in Practice Mode", check: st => st.quizStats.lookAlikeCorrect >= 10 },
+        { id: "first-10", title: "First Steps", desc: "Answer 10 flags correctly in Quiz Mode", check: st => st.totalCorrect >= 10 },
+        { id: "five-star", title: "Five-Star Finish", desc: "Earn 5 stars on a Quiz round of 5+ flags", check: st => st.quizStats.fiveStarRounds >= 1 },
+        { id: "streak-15", title: "Streak Master", desc: "Reach a 15-flag streak in Quiz Mode", check: st => st.bestStreak >= 15 },
+        { id: "lookalike-10", title: "Look-Alike Sharpener", desc: "Identify 10 tricky look-alike flags in Quiz Mode", check: st => st.quizStats.lookAlikeCorrect >= 10 },
         { id: "continent-100", title: "Continent Conqueror", desc: "Score 100% on a continent drill of 5+ flags", check: st => st.quizStats.continentPerfects >= 1 },
-        { id: "world-100", title: "World Navigator", desc: "Correctly identify 100 unique flags in Practice Mode", check: st => st.quizStats.correctIds.length >= 100 }
+        { id: "world-100", title: "World Navigator", desc: "Correctly identify 100 unique flags in Quiz Mode", check: st => st.quizStats.correctIds.length >= 100 }
       ];
 
       function checkQuizAchievements() {
@@ -6184,10 +6289,18 @@
 
         document.getElementById("btn-quiz-next").addEventListener("click", nextQuizStep);
         announce("assertive", (isCorrect ? "Correct! " : "Incorrect. The answer is " + q.name + ". ") + (unlockedNow.length ? "Achievement unlocked: " + unlockedNow.join(", ") + ". " : "") + q.symbolism);
-        fb.focus();
+        if (isCorrect && isAutoNextOn()) {
+          autoAdvanceTimer = setTimeout(() => {
+            autoAdvanceTimer = null;
+            nextQuizStep();
+          }, 900);
+        } else {
+          focusAndScroll(fb);
+        }
       }
 
       function nextQuizStep() {
+        clearAutoAdvance();
         if (!quizSession) return;
         if (quizSession.endedByMiss) {
           finishQuiz();
@@ -6242,7 +6355,7 @@
         }
 
         sum.innerHTML =
-          '<h3>Quiz Complete!</h3>' +
+          '<h3 id="quiz-summary-heading" tabindex="-1">Quiz Complete!</h3>' +
           '<p style="font-size:1.35rem; margin-bottom:10px;"><span aria-hidden="true" style="color:var(--warn); letter-spacing:2px; margin-right:8px;">' + starIcons + '</span><strong>' + starText + '</strong></p>' +
           '<p>You scored <strong>' + quizSession.score + ' out of ' + total + '</strong> (' + pct + '%) in ' + secs + ' seconds.</p>' +
           missedHtml +
@@ -6258,13 +6371,16 @@
           b.addEventListener("click", () => {
             currentStudyId = b.dataset.jumpStudy;
             switchView("study");
+            studyDetailOpen = true;
+            renderStudy();
+            focusAndScroll(document.getElementById("study-detail-heading"));
           });
         });
 
         document.getElementById("btn-copy-result").addEventListener("click", () => {
           const scopeLabel = quizSession.scope === "All" ? "Entire World" : quizSession.scope.replace("Family:", "");
           const textSummary =
-            "Wave — Practice Results\n" +
+            "Wave — Quiz Results\n" +
             starIcons + " " + starText + "\n" +
             "Score: " + quizSession.score + " / " + total + " (" + pct + "%) • Set: " + scopeLabel + " • Time: " + secs + "s";
           const statusEl = document.getElementById("result-share-status");
@@ -6296,7 +6412,10 @@
         document.getElementById("btn-quiz-to-setup").addEventListener("click", () => {
           sum.style.display = "none";
           document.getElementById("quiz-setup").style.display = "block";
+          exitQuizFullscreen();
+          focusAndScroll(document.querySelector("#quiz-setup h3"));
         });
+        focusAndScroll(document.getElementById("quiz-summary-heading"));
 
         announce("assertive", "Quiz complete. " + starText + ". You scored " + quizSession.score + " out of " + total + ", or " + pct + " percent.");
         sum.focus();
@@ -6325,6 +6444,7 @@
             selA.value = parts[0];
             selB.value = parts[1];
             renderCompare();
+            focusAndScroll(document.getElementById("compare-result-heading"));
             announce("polite", "Comparing " + FLAGS.find(x => x.id === parts[0]).name + " and " + FLAGS.find(x => x.id === parts[1]).name);
           });
         });
@@ -6342,7 +6462,7 @@
 
         const box = document.getElementById("compare-result");
         box.innerHTML =
-          '<h3>' + escapeHtml(a.name) + ' vs. ' + escapeHtml(b.name) + '</h3>' +
+          '<h3 id="compare-result-heading" tabindex="-1">' + escapeHtml(a.name) + ' vs. ' + escapeHtml(b.name) + '</h3>' +
           '<div class="controls-grid" aria-hidden="true">' +
           '<div class="flag-visual-wrap"><div class="flag-svg-box">' + renderFlagVisual(a) + '</div></div>' +
           '<div class="flag-visual-wrap"><div class="flag-svg-box">' + renderFlagVisual(b) + '</div></div>' +
@@ -6415,6 +6535,9 @@
       document.getElementById("setting-theme").addEventListener("change", (e) => {
         appState.settings.theme = e.target.value;
         applyTheme();
+      syncAutoNextButtons();
+      document.getElementById("btn-quiz-auto-next-setup").addEventListener("click", toggleAutoNext);
+      document.getElementById("btn-quiz-auto-next-active").addEventListener("click", toggleAutoNext);
         saveState();
       });
 
@@ -6527,8 +6650,10 @@
         }
 
         const key = e.key.toLowerCase();
-        if (currentView === "study") {
-          if (key === "r") {
+        if (currentView === "study" && studyDetailOpen) {
+          if (e.key === "Escape") {
+            document.getElementById("btn-study-back").click();
+          } else if (key === "r") {
             const btn = document.getElementById("btn-study-read");
             if (btn) btn.click();
           } else if (key === "n") {
@@ -6590,7 +6715,7 @@
         // Title
         ctx.fillStyle = "#38bdf8";
         ctx.font = "bold 34px system-ui, -apple-system, sans-serif";
-        ctx.fillText("Wave — Practice Results", 64, 92);
+        ctx.fillText("Wave — Quiz Results", 64, 92);
 
         // Stars
         ctx.fillStyle = "#fbbf24";
@@ -6620,7 +6745,7 @@
           const file = new File([blob], "wave-results.png", { type: "image/png" });
           try {
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              await navigator.share({ files: [file], title: "Wave Practice Results" });
+              await navigator.share({ files: [file], title: "Wave Quiz Results" });
               statusEl.textContent = "Result image shared.";
               announce("polite", "Result image shared.");
               return;
